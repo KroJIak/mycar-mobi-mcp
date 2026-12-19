@@ -1,0 +1,58 @@
+{
+  "name": "mycar-mobi-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local MCP server and skill for MyCar.Mobi — manage cars, fuel, service, reminders, parts and notes from AI agents.",
+  "type": "module",
+  "license": "MIT",
+  "author": "KroJIak",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KroJIak/mycar-mobi-mcp.git"
+  },
+  "homepage": "https://github.com/KroJIak/mycar-mobi-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/KroJIak/mycar-mobi-mcp/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mycar-mobi-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    ".agents",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs=>{try{fs.chmodSync('dist/cli.js',0o755)}catch{}})\"",
+    "dev": "tsx src/cli.ts",
+    "start": "node dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run test && npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "mycar",
+    "mycar-mobi",
+    "car-expenses",
+    "fuel-tracker",
+    "ai-agent"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "playwright-core": "^1.66.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
