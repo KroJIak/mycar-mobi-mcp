@@ -28,6 +28,8 @@ Environment:
   MYCAR_CONFIG_DIR    Directory for session.json and backups
                       (default: $XDG_CONFIG_HOME/mycar-mobi-mcp or ~/.config/mycar-mobi-mcp)
   MYCAR_CHROME_PATH   Path to Chrome/Chromium for browser sign-in
+  MYCAR_CHROME_PROFILE_DIR  Dedicated Chrome profile for browser sign-in
+                      (default: chrome-profile/ in the config dir)
   MYCAR_API_BASE      Override https://mycar.mobi/db
   MYCAR_APP_URL       Override https://app.mycar.mobi/
 

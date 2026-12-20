@@ -100,6 +100,7 @@ If you ran `npm link`, use `"command": "mycar-mobi-mcp"` with no arguments inste
 |---|---|---|
 | `MYCAR_CONFIG_DIR` | `$XDG_CONFIG_HOME/mycar-mobi-mcp` or `~/.config/mycar-mobi-mcp` (`%APPDATA%\mycar-mobi-mcp` on Windows) | `session.json` and `backups/` |
 | `MYCAR_CHROME_PATH` | auto-detected Chrome/Chromium (Chrome, Chromium and Edge on macOS/Windows) | Browser used by `mycar_auth_login` |
+| `MYCAR_CHROME_PROFILE_DIR` | `chrome-profile/` inside the config dir | Dedicated persistent Chrome profile used for browser sign-in |
 | `MYCAR_API_BASE` | `https://mycar.mobi/db` | Override the data API base URL |
 | `MYCAR_APP_URL` | `https://app.mycar.mobi/` | Override the sign-in page URL |
 
@@ -107,7 +108,7 @@ If you ran `npm link`, use `"command": "mycar-mobi-mcp"` with no arguments inste
 
 No credentials are stored — only the Firebase `uid` and a small profile summary in `session.json` with mode `0600`.
 
-- **Ask the agent.** Say “войди в аккаунт” or call `mycar_auth_login`. A visible browser opens on `app.mycar.mobi`; sign in with Google, Yandex, e-mail/password or QR. The tool reads the `uid` from the page (only after the browser is back on the MyCar.Mobi origin), verifies it against the server and closes the browser. The tool waits 55 s so it returns before the 60 s MCP client timeout; for a longer window use the CLI.
+- **Ask the agent.** Say “войди в аккаунт” or call `mycar_auth_login`. It starts a regular Chrome window with its own persistent profile (stored in `chrome-profile/` in the config dir) and attaches over the DevTools protocol — not a Playwright-launched browser, so Google does not reject it as automated. Sign in on `app.mycar.mobi` with Google, Yandex, e-mail/password or QR. The tool reads the `uid` from the page (only after the browser is back on the MyCar.Mobi origin), verifies it against the server and closes the browser. The profile is reused, so an existing site session signs in immediately. The tool waits 55 s so it returns before the 60 s MCP client timeout; for a longer window use the CLI.
 - **Terminal.** `mycar-mobi-mcp login` does the same and waits up to 5 minutes. `mycar-mobi-mcp login --uid <uid>` saves an existing Firebase `uid` without opening a browser.
 - **When the session is missing**, every data tool returns `NOT_AUTHENTICATED` with a hint, and the bundled skill tells the agent to offer `mycar_auth_login`.
 - **Sign out.** `mycar_auth_logout` or `mycar-mobi-mcp logout` removes the local session; remote data is untouched.
@@ -231,7 +232,7 @@ src/
   config.ts     paths and environment overrides
   errors.ts     error codes
   types.ts      MyCar.Mobi data model
-test/           130 tests: domain, service, API, auth, session, regressions, MCP, CLI
+test/           132 tests: domain, service, API, auth, session, regressions, MCP, CLI
 docs/site/      MyCar.Mobi API documentation (Russian)
 docs/assets/    banners
 .agents/skills/ agent skill

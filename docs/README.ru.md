@@ -100,6 +100,7 @@ mycar-mobi-mcp status
 |---|---|---|
 | `MYCAR_CONFIG_DIR` | `$XDG_CONFIG_HOME/mycar-mobi-mcp` или `~/.config/mycar-mobi-mcp` (`%APPDATA%\mycar-mobi-mcp` в Windows) | `session.json` и `backups/` |
 | `MYCAR_CHROME_PATH` | автоопределение Chrome/Chromium (Chrome, Chromium и Edge в macOS/Windows) | Браузер для `mycar_auth_login` |
+| `MYCAR_CHROME_PROFILE_DIR` | `chrome-profile/` внутри каталога конфигурации | Отдельный постоянный профиль Chrome для входа через браузер |
 | `MYCAR_API_BASE` | `https://mycar.mobi/db` | Другой адрес API данных |
 | `MYCAR_APP_URL` | `https://app.mycar.mobi/` | Другой адрес страницы входа |
 
@@ -107,7 +108,7 @@ mycar-mobi-mcp status
 
 Пароли не хранятся — только Firebase `uid` и краткий профиль в `session.json` с правами `0600`.
 
-- **Через агента.** Скажите «войди в аккаунт» или вызовите `mycar_auth_login`. Откроется видимое окно браузера на `app.mycar.mobi`; войдите через Google, Yandex, e-mail/пароль или QR. Инструмент читает `uid` со страницы (только когда браузер вернулся на origin MyCar.Mobi), проверяет его на сервере и закрывает браузер. Инструмент ждёт 55 с, чтобы успеть до 60-секундного таймаута MCP-клиента; для более долгого ожидания используйте CLI.
+- **Через агента.** Скажите «войди в аккаунт» или вызовите `mycar_auth_login`. Он запускает обычное окно Chrome с отдельным постоянным профилем (хранится в `chrome-profile/` внутри каталога конфигурации) и подключается по протоколу DevTools — это не Playwright-браузер, поэтому Google не отклоняет вход как автоматизированный. Войдите на `app.mycar.mobi` через Google, Yandex, e-mail/пароль или QR. Инструмент читает `uid` со страницы (только когда браузер вернулся на origin MyCar.Mobi), проверяет его на сервере и закрывает браузер. Профиль переиспользуется, поэтому при уже открытой сессии вход происходит сразу. Инструмент ждёт 55 с, чтобы успеть до 60-секундного таймаута MCP-клиента; для более долгого ожидания используйте CLI.
 - **Через терминал.** `mycar-mobi-mcp login` делает то же самое и ждёт до 5 минут. `mycar-mobi-mcp login --uid <uid>` сохраняет готовый Firebase `uid` без браузера.
 - **Если сессии нет**, любой инструмент данных вернёт `NOT_AUTHENTICATED` с подсказкой, а скилл велит агенту предложить `mycar_auth_login`.
 - **Выход.** `mycar_auth_logout` или `mycar-mobi-mcp logout` удаляет локальную сессию; данные на сервере не меняются.
@@ -231,7 +232,7 @@ src/
   config.ts     пути и переменные окружения
   errors.ts     коды ошибок
   types.ts      модель данных MyCar.Mobi
-test/           130 тестов: домен, сервис, API, авторизация, сессия, регрессии, MCP, CLI
+test/           132 тестов: домен, сервис, API, авторизация, сессия, регрессии, MCP, CLI
 docs/site/      документация API MyCar.Mobi (русский)
 docs/assets/    баннеры
 .agents/skills/ скилл агента

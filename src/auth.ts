@@ -1,5 +1,8 @@
+import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
-import { appUrl, FIREBASE_AUTH_BASE, FIREBASE_WEB_API_KEY } from "./config.js";
+import path from "node:path";
+import type { Browser, Page } from "playwright-core";
+import { appUrl, chromeProfileDir, FIREBASE_AUTH_BASE, FIREBASE_WEB_API_KEY } from "./config.js";
 import { ApiError, MyCarError, ValidationError } from "./errors.js";
 import type { Session } from "./types.js";
 
@@ -93,13 +96,130 @@ interface BrowserLoginOptions {
   onProgress?: (message: string) => void;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
- * Opens a visible browser, lets the user sign in on app.mycar.mobi, then reads
- * the uid from localStorage.Settings.user. Nothing is sent to third parties.
+ * Launch a regular Chrome window (no Playwright automation flags) with its own
+ * persistent profile and a DevTools port. Google rejects sign-in from
+ * Playwright-launched browsers, but a normal Chrome attached over CDP works.
+ */
+export function buildChromeArgs(profileDir: string, url: string): string[] {
+  return [
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profileDir}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-search-engine-choice-screen",
+    "--hide-crash-restore-bubble",
+    "--window-size=1280,900",
+    "--new-window",
+    url,
+  ];
+}
+
+/** Chrome writes "<port>\n<browser websocket path>" into DevToolsActivePort. */
+export function parseDevToolsActivePort(content: string): number | null {
+  const first = content.split(/\r?\n/)[0]?.trim() ?? "";
+  const port = Number(first);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+}
+
+async function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null) return true;
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const finish = (exited: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      child.off("exit", onExit);
+      resolve(exited);
+    };
+    const onExit = () => finish(true);
+    timer = setTimeout(() => finish(child.exitCode !== null), timeoutMs);
+    child.once("exit", onExit);
+  });
+}
+
+async function waitForDevToolsPort(
+  profileDir: string,
+  deadline: number,
+  child: ChildProcess,
+  getSpawnError: () => Error | undefined,
+): Promise<number> {
+  const file = path.join(profileDir, "DevToolsActivePort");
+  while (Date.now() < deadline) {
+    const spawnError = getSpawnError();
+    if (spawnError) throw spawnError;
+    if (child.exitCode !== null) {
+      throw new MyCarError(
+        "BROWSER_UNAVAILABLE",
+        `Chrome exited with code ${child.exitCode} before opening its debugging port (is another window using the MyCar profile still open?).`,
+      );
+    }
+    try {
+      const port = parseDevToolsActivePort(fs.readFileSync(file, "utf8"));
+      if (port !== null) return port;
+    } catch {
+      // The file is written after Chrome starts; keep polling.
+    }
+    await sleep(100);
+  }
+  throw new MyCarError("LOGIN_TIMEOUT", "Chrome did not open its debugging port in time.");
+}
+
+async function readProfileFromPage(page: Page): Promise<LoginProfile | null> {
+  const profile = await page
+    .evaluate(() => {
+      try {
+        const raw = localStorage.getItem("Settings");
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { user?: { uid?: string; email?: string; displayName?: string; providerId?: string } };
+        const user = parsed?.user;
+        if (!user?.uid) return null;
+        return {
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+          providerId: user.providerId,
+        };
+      } catch {
+        return null;
+      }
+    })
+    .catch(() => null);
+  if (!profile || typeof profile.uid !== "string") return null;
+  return {
+    uid: profile.uid,
+    email: typeof profile.email === "string" ? profile.email.trim() || undefined : undefined,
+    displayName: typeof profile.displayName === "string" ? profile.displayName.trim() || undefined : undefined,
+    providerId: typeof profile.providerId === "string" ? profile.providerId.trim() || undefined : undefined,
+  };
+}
+
+function browserUnavailable(launchErrors: string[]): MyCarError {
+  const details = launchErrors.length > 0 ? launchErrors.join("; ") : "login timeout reached before the browser started";
+  const headless = process.platform !== "win32" && process.platform !== "darwin" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
+  const hint = headless
+    ? "No graphical display is available (DISPLAY/WAYLAND_DISPLAY is not set)."
+    : "Could not start a visible Chrome/Chromium window.";
+  return new MyCarError(
+    "BROWSER_UNAVAILABLE",
+    `${hint} Run \`mycar-mobi-mcp login\` from a desktop session, set MYCAR_CHROME_PATH, or use mycar_auth_login with method="uid". Details: ${details}`,
+  );
+}
+
+/**
+ * Opens a regular Chrome window with a dedicated persistent profile, lets the
+ * user sign in on app.mycar.mobi (Google, Yandex, e-mail or QR), then reads the
+ * uid from localStorage.Settings.user over the DevTools protocol.
  */
 export async function loginWithBrowser(options: BrowserLoginOptions = {}): Promise<LoginProfile> {
   const timeoutMs = options.timeoutMs ?? BROWSER_LOGIN_DEFAULT_MS;
-  const pollMs = options.pollMs ?? 1000;
+  const pollMs = options.pollMs ?? 500;
   const url = options.url ?? appUrl();
   const expectedOrigin = new URL(url).origin;
   const deadline = loginDeadline(timeoutMs);
@@ -115,93 +235,113 @@ export async function loginWithBrowser(options: BrowserLoginOptions = {}): Promi
     );
   }
 
-  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
-  const launchErrors: string[] = [];
-  const attempts: Array<{ channel?: string; executablePath?: string }> = [{ channel: "chrome" }];
-  for (const executablePath of chromeCandidates()) attempts.push({ executablePath });
+  const candidates = chromeCandidates();
+  if (candidates.length === 0) {
+    throw browserUnavailable(["Chrome/Chromium executable was not found"]);
+  }
 
-  for (const attempt of attempts) {
-    const left = deadline - Date.now();
-    if (left <= 0) break;
+  const profileDir = chromeProfileDir();
+  let browser: Browser | undefined;
+  let child: ChildProcess | undefined;
+  const launchErrors: string[] = [];
+
+  for (const executablePath of candidates) {
+    if (deadline - Date.now() <= 1000) break;
     try {
-      browser = await chromium.launch({ headless: false, timeout: left, ...attempt });
+      fs.mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+      fs.chmodSync(profileDir, 0o700);
+    } catch {
+      // best effort on platforms without POSIX permissions
+    }
+    const devToolsFile = path.join(profileDir, "DevToolsActivePort");
+    try {
+      fs.rmSync(devToolsFile, { force: true });
+    } catch {
+      // ignore stale file errors
+    }
+
+    let spawnError: Error | undefined;
+    let candidate: ChildProcess;
+    try {
+      candidate = spawn(executablePath, buildChromeArgs(profileDir, url), { stdio: "ignore" });
+    } catch (error) {
+      launchErrors.push(`${executablePath}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+      continue;
+    }
+    candidate.once("error", (error) => {
+      spawnError = error;
+    });
+
+    try {
+      const portDeadline = Math.min(deadline, Date.now() + 15_000);
+      const port = await waitForDevToolsPort(profileDir, portDeadline, candidate, () => spawnError);
+      const connected = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, {
+        timeout: remainingBudget(deadline, Date.now(), 500),
+      });
+      browser = connected;
+      child = candidate;
       break;
     } catch (error) {
-      launchErrors.push(`${attempt.channel ?? attempt.executablePath}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+      if (candidate.exitCode === null) candidate.kill("SIGTERM");
+      if (Date.now() >= deadline) {
+        throw new MyCarError(
+          "LOGIN_TIMEOUT",
+          `Sign-in was not completed within ${Math.round(timeoutMs / 1000)} seconds. Run \`mycar-mobi-mcp login\` in a terminal for a longer browser window (5 minutes by default).`,
+        );
+      }
+      launchErrors.push(`${executablePath}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
     }
   }
 
-  if (!browser) {
-    const details = launchErrors.length > 0 ? launchErrors.join("; ") : "login timeout reached before the browser started";
-    const headless = process.platform !== "win32" && process.platform !== "darwin" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
-    const hint = headless
-      ? "No graphical display is available (DISPLAY/WAYLAND_DISPLAY is not set)."
-      : "Could not start a visible Chrome/Chromium window.";
-    throw new MyCarError(
-      "BROWSER_UNAVAILABLE",
-      `${hint} Run \`mycar-mobi-mcp login\` from a desktop session, set MYCAR_CHROME_PATH, or use mycar_auth_login with method="uid". Details: ${details}`,
-    );
+  if (!browser || !child) {
+    throw browserUnavailable(launchErrors);
   }
 
+  const startedAt = Date.now();
   try {
-    const context = await browser.newContext({ viewport: null });
-    const page = await context.newPage();
+    const context = browser.contexts()[0];
+    if (!context) throw new MyCarError("BROWSER_UNAVAILABLE", "Chrome opened without a browser context.");
     log(`Opening ${url} — sign in to MyCar.Mobi in the browser window...`);
-    await page
-      .goto(url, { waitUntil: "domcontentloaded", timeout: Math.min(remainingBudget(deadline, Date.now()), 60_000) })
-      .catch(() => {});
 
-    // Best-effort: open the login dialog if the page is in guest mode.
-    setTimeout(() => {
-      page
-        .evaluate(() => {
-          const link = document.querySelector("a.signIn") as HTMLElement | null;
-          if (link && link.offsetParent !== null) link.click();
-        })
-        .catch(() => {});
-    }, 1500);
-
+    let signInClicked = false;
+    let lastClickAttempt = 0;
     while (Date.now() < deadline) {
-      if (page.isClosed()) {
+      if (child.exitCode !== null) {
         throw new MyCarError("LOGIN_CANCELLED", "Browser window was closed before sign-in completed.");
       }
-      const profile = isExpectedOrigin(page.url(), expectedOrigin)
-        ? await page
-            .evaluate(() => {
-              try {
-                const raw = localStorage.getItem("Settings");
-                if (!raw) return null;
-                const parsed = JSON.parse(raw) as { user?: { uid?: string; email?: string; displayName?: string; providerId?: string } };
-                const user = parsed?.user;
-                if (!user?.uid) return null;
-                return {
-                  uid: user.uid,
-                  email: user.email,
-                  displayName: user.displayName,
-                  providerId: user.providerId,
-                };
-              } catch {
-                return null;
-              }
-            })
-            .catch(() => null)
-        : null;
-
-      if (profile && typeof profile.uid === "string") {
-        try {
-          const uid = validateUid(profile.uid);
-          log("Signed in, reading profile...");
-          return {
-            uid,
-            email: typeof profile.email === "string" ? profile.email.trim() || undefined : undefined,
-            displayName: typeof profile.displayName === "string" ? profile.displayName.trim() || undefined : undefined,
-            providerId: typeof profile.providerId === "string" ? profile.providerId.trim() || undefined : undefined,
-          };
-        } catch {
-          // Ignore malformed uid values and keep waiting for a real sign-in.
+      const pages = context.pages();
+      if (pages.length === 0 && Date.now() - startedAt > 1500) {
+        throw new MyCarError("LOGIN_CANCELLED", "Browser window was closed before sign-in completed.");
+      }
+      const appPages = pages.filter((page) => isExpectedOrigin(page.url(), expectedOrigin));
+      for (const page of appPages) {
+        const profile = await readProfileFromPage(page);
+        if (profile) {
+          try {
+            const uid = validateUid(profile.uid);
+            log("Signed in, reading profile...");
+            return { ...profile, uid };
+          } catch {
+            // Ignore malformed uid values and keep waiting for a real sign-in.
+          }
         }
       }
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      // Best-effort: open the login dialog if the page is in guest mode.
+      if (!signInClicked && appPages.length > 0 && Date.now() - startedAt > 1200 && Date.now() - lastClickAttempt > 1000) {
+        lastClickAttempt = Date.now();
+        const clicked = await appPages[0]
+          .evaluate(() => {
+            const link = document.querySelector("a.signIn") as HTMLElement | null;
+            if (link && link.offsetParent !== null) {
+              link.click();
+              return true;
+            }
+            return false;
+          })
+          .catch(() => false);
+        if (clicked) signInClicked = true;
+      }
+      await sleep(pollMs);
     }
     throw new MyCarError(
       "LOGIN_TIMEOUT",
@@ -209,6 +349,11 @@ export async function loginWithBrowser(options: BrowserLoginOptions = {}): Promi
     );
   } finally {
     await browser.close().catch(() => {});
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      const exited = await waitForExit(child, 2000);
+      if (!exited && child.exitCode === null) child.kill("SIGKILL");
+    }
   }
 }
 

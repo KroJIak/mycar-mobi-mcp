@@ -107,7 +107,7 @@ export function createServer(service = new MyCarService()): McpServer {
     {
       title: "Sign in to MyCar.Mobi",
       description:
-        "Signs in to MyCar.Mobi and saves the session locally. Default method \"browser\" opens a visible browser window on https://app.mycar.mobi/ and waits until the user signs in there (Google, Yandex, e-mail or QR). Alternative methods: \"credentials\" (email+password), \"uid\" (paste an existing Firebase uid). The session is verified against the server before saving. The browser wait defaults to 55 s so it finishes before the 60 s MCP client timeout; for a longer wait run `mycar-mobi-mcp login` in a terminal.",
+        "Signs in to MyCar.Mobi and saves the session locally. Default method \"browser\" opens a regular Chrome window with a dedicated persistent profile on https://app.mycar.mobi/ and waits until the user signs in there (Google, Yandex, e-mail or QR). The profile is reused, so an existing site session signs in immediately. Alternative methods: \"credentials\" (email+password), \"uid\" (paste an existing Firebase uid). The session is verified against the server before saving. The browser wait defaults to 55 s so it finishes before the 60 s MCP client timeout; for a longer wait run `mycar-mobi-mcp login` in a terminal.",
       inputSchema: {
         method: z.enum(["browser", "credentials", "uid"]).optional().describe("Defaults to browser, or inferred from provided fields."),
         uid: z.string().optional().describe("Firebase uid for method=uid."),

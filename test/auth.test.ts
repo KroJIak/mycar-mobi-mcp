@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BROWSER_LOGIN_DEFAULT_MS,
+  buildChromeArgs,
   buildSession,
   isExpectedOrigin,
   loginDeadline,
   loginWithCredentials,
   loginWithUid,
+  parseDevToolsActivePort,
   remainingBudget,
   validateUid,
 } from "../src/auth.js";
@@ -76,6 +78,24 @@ describe("validateUid and buildSession", () => {
     expect(remainingBudget(deadline, now + 60_000)).toBe(250);
     expect(remainingBudget(deadline, now + 60_000, 1)).toBe(1);
     expect(remainingBudget(deadline, now + 54_000, 1)).toBe(1000);
+  });
+
+  it("launches regular Chrome with a dedicated profile and no automation flags", () => {
+    const args = buildChromeArgs("/home/u/.config/mycar-mobi-mcp/chrome-profile", "https://app.mycar.mobi/");
+    expect(args).toContain("--remote-debugging-port=0");
+    expect(args).toContain("--user-data-dir=/home/u/.config/mycar-mobi-mcp/chrome-profile");
+    expect(args).not.toContain("--enable-automation");
+    expect(args).not.toContain("--headless");
+    expect(args[args.length - 1]).toBe("https://app.mycar.mobi/");
+  });
+
+  it("parses the Chrome DevToolsActivePort file", () => {
+    expect(parseDevToolsActivePort("41234\n/devtools/browser/abc\n")).toBe(41234);
+    expect(parseDevToolsActivePort("41234")).toBe(41234);
+    expect(parseDevToolsActivePort("0\n/devtools/browser/abc")).toBeNull();
+    expect(parseDevToolsActivePort("")).toBeNull();
+    expect(parseDevToolsActivePort("not-a-port")).toBeNull();
+    expect(parseDevToolsActivePort("70000\n")).toBeNull();
   });
 
   it("accepts localStorage only from the expected MyCar.Mobi origin", () => {

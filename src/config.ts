@@ -35,3 +35,8 @@ export function sessionFile(): string {
 export function backupsDir(): string {
   return path.join(configDir(), "backups");
 }
+
+export function chromeProfileDir(): string {
+  if (process.env.MYCAR_CHROME_PROFILE_DIR) return process.env.MYCAR_CHROME_PROFILE_DIR;
+  return path.join(configDir(), "chrome-profile");
+}
