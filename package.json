@@ -4,7 +4,6 @@
   "private": true,
   "description": "Local MCP server and skill for MyCar.Mobi — manage cars, fuel, service, reminders, parts and notes from AI agents.",
   "type": "module",
-  "license": "MIT",
   "author": "KroJIak",
   "repository": {
     "type": "git",
@@ -24,8 +23,7 @@
     "dist",
     ".agents",
     "docs",
-    "README.md",
-    "LICENSE"
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs=>{try{fs.chmodSync('dist/cli.js',0o755)}catch{}})\"",

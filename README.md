@@ -1,8 +1,10 @@
-<div align="right">
-  <strong>English</strong> | <a href="./docs/README.ru.md"><strong>Русский</strong></a>
-</div>
+<p align="right">
+  <img alt="English" src="https://img.shields.io/badge/English-ff8a4c?style=for-the-badge&logo=googletranslate&logoColor=white">
+  <a href="./docs/README.ru.md"><img alt="Русский" src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-111111?style=for-the-badge&logo=googletranslate&logoColor=white"></a>
+</p>
 
 <p align="center">
+  <br>
   <img src="./docs/assets/banner.png" alt="mycar-mobi-mcp — local MCP server for MyCar.Mobi" width="100%">
 </p>
 
