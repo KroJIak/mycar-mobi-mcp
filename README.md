@@ -3,15 +3,15 @@
 </div>
 
 <p align="center">
-  <img src="./docs/assets/banner.svg" alt="mycar-mobi-mcp — local MCP server for MyCar.Mobi" width="100%">
+  <img src="./docs/assets/banner.png" alt="mycar-mobi-mcp — local MCP server for MyCar.Mobi" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Node.js 20+" src="https://img.shields.io/badge/node-%E2%89%A520-111111?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="MCP stdio" src="https://img.shields.io/badge/MCP-stdio-ff8a4c?style=flat-square">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white">
-  <img alt="No external server" src="https://img.shields.io/badge/hosted%20services-none-4ade80?style=flat-square">
-  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-111111?style=flat-square">
+  <img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=for-the-badge&logo=typescript&logoColor=white">
+  <img alt="MCP stdio" src="https://img.shields.io/badge/MCP-stdio-ff8a4c?style=for-the-badge">
+  <img alt="41 tools" src="https://img.shields.io/badge/tools-41-111111?style=for-the-badge">
+  <img alt="No external server" src="https://img.shields.io/badge/no%20external%20server-16a34a?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -25,7 +25,8 @@
   <a href="#development">Development</a>
 </p>
 
-<table>
+<div align="center">
+<table align="center">
   <tr>
     <td align="center"><strong>41</strong><br>MCP tools</td>
     <td align="center"><strong>3</strong><br>sign-in methods</td>
@@ -34,6 +35,7 @@
     <td align="center"><strong>13</strong><br>API docs chapters</td>
   </tr>
 </table>
+</div>
 
 ## What it is
 
@@ -204,7 +206,7 @@ flowchart LR
 <table>
   <tr>
     <td width="50%"><strong>Agent skill</strong><br><code>.agents/skills/mycar/SKILL.md</code><br>Teaches the agent the domain: browser sign-in, choosing a car, event rules, reminders, what to confirm, how to phrase replies. OpenCode picks it up from the repo; for global use copy it to <code>~/.config/opencode/skills/mycar/</code>.</td>
-    <td width="50%"><strong>Site API docs</strong><br><code>docs/site/</code> — 13 chapters in Russian on how MyCar.Mobi actually works: auth, blob sync, data model, events, reminders, stock, notes, settings, auxiliary endpoints, flows, export/import, quirks. No MCP references, synthetic examples only.</td>
+    <td width="50%"><strong>Site API docs</strong><br><code>docs/site/</code> — 13 chapters in Russian on how MyCar.Mobi works: auth, blob sync, data model, events, reminders, stock, notes, settings, auxiliary endpoints, flows, export/import, quirks. Synthetic examples only.</td>
   </tr>
 </table>
 
@@ -234,16 +236,6 @@ src/
   types.ts      MyCar.Mobi data model
 test/           132 tests: domain, service, API, auth, session, regressions, MCP, CLI
 docs/site/      MyCar.Mobi API documentation (Russian)
-docs/assets/    banners
+docs/assets/    banner images
 .agents/skills/ agent skill
 ```
-
-### Known limitations
-
-- MyCar.Mobi can change its endpoints or payload shape at any time; the server validates what it reads and fails loudly on unexpected payloads.
-- Photos, Google Drive / Yandex Disk backups and import from other apps are documented in `docs/site/` but not exposed as MCP tools. QR sign-in works only interactively inside the browser flow; there is no dedicated QR tool.
-- Odometer correction fields (`new_probeg`, `old_probeg`, `new_probeg_date`) are stored as-is; event odometers are treated as current dashboard readings.
-
-## License
-
-[MIT](./LICENSE)

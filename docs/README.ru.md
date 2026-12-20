@@ -3,15 +3,15 @@
 </div>
 
 <p align="center">
-  <img src="./assets/banner.ru.svg" alt="mycar-mobi-mcp — локальный MCP-сервер для MyCar.Mobi" width="100%">
+  <img src="./assets/banner.ru.png" alt="mycar-mobi-mcp — локальный MCP-сервер для MyCar.Mobi" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Node.js 20+" src="https://img.shields.io/badge/node-%E2%89%A520-111111?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="MCP stdio" src="https://img.shields.io/badge/MCP-stdio-ff8a4c?style=flat-square">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white">
-  <img alt="Без внешних серверов" src="https://img.shields.io/badge/внешние%20серверы-не%20нужны-4ade80?style=flat-square">
-  <img alt="Лицензия MIT" src="https://img.shields.io/badge/лицензия-MIT-111111?style=flat-square">
+  <img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-%E2%89%A520-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=for-the-badge&logo=typescript&logoColor=white">
+  <img alt="MCP stdio" src="https://img.shields.io/badge/MCP-stdio-ff8a4c?style=for-the-badge">
+  <img alt="41 инструмент" src="https://img.shields.io/badge/%D0%B8%D0%BD%D1%81%D1%82%D1%80%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2-41-111111?style=for-the-badge">
+  <img alt="Без внешних серверов" src="https://img.shields.io/badge/%D0%B1%D0%B5%D0%B7%20%D0%B2%D0%BD%D0%B5%D1%88%D0%BD%D0%B8%D1%85%20%D1%81%D0%B5%D1%80%D0%B2%D0%B5%D1%80%D0%BE%D0%B2-16a34a?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -25,7 +25,8 @@
   <a href="#разработка">Разработка</a>
 </p>
 
-<table>
+<div align="center">
+<table align="center">
   <tr>
     <td align="center"><strong>41</strong><br>MCP-инструмент</td>
     <td align="center"><strong>3</strong><br>способа входа</td>
@@ -34,6 +35,7 @@
     <td align="center"><strong>13</strong><br>глав документации API</td>
   </tr>
 </table>
+</div>
 
 ## Что это
 
@@ -204,7 +206,7 @@ flowchart LR
 <table>
   <tr>
     <td width="50%"><strong>Скилл агента</strong><br><code>.agents/skills/mycar/SKILL.md</code><br>Учит агента домену: вход через браузер, выбор машины, правила событий, напоминания, что подтверждать и как формулировать ответ. OpenCode подхватывает скилл из репозитория; для глобального использования скопируйте его в <code>~/.config/opencode/skills/mycar/</code>.</td>
-    <td width="50%"><strong>Документация API сайта</strong><br><code>docs/site/</code> — 13 глав на русском о том, как MyCar.Mobi устроен на самом деле: авторизация, синхронизация блоба, модель данных, события, напоминания, склад, заметки, настройки, служебные эндпоинты, сценарии, экспорт/импорт, особенности. Без упоминаний MCP, только синтетические примеры.</td>
+    <td width="50%"><strong>Документация API сайта</strong><br><code>docs/site/</code> — 13 глав на русском о том, как устроен MyCar.Mobi: авторизация, синхронизация блоба, модель данных, события, напоминания, склад, заметки, настройки, служебные эндпоинты, сценарии, экспорт/импорт, особенности. Только синтетические примеры.</td>
   </tr>
 </table>
 
@@ -234,16 +236,6 @@ src/
   types.ts      модель данных MyCar.Mobi
 test/           132 тестов: домен, сервис, API, авторизация, сессия, регрессии, MCP, CLI
 docs/site/      документация API MyCar.Mobi (русский)
-docs/assets/    баннеры
+docs/assets/    изображения баннеров
 .agents/skills/ скилл агента
 ```
-
-### Известные ограничения
-
-- MyCar.Mobi может в любой момент поменять эндпоинты или формат данных; сервер проверяет прочитанное и громко падает на неожиданном payload.
-- Фото, бэкапы в Google Drive / Yandex Disk и импорт из других приложений описаны в `docs/site/`, но не вынесены в MCP-инструменты. QR-вход работает только интерактивно внутри браузерного сценария; отдельного QR-инструмента нет.
-- Поля коррекции пробега (`new_probeg`, `old_probeg`, `new_probeg_date`) сохраняются как есть; пробег событий считается показанием текущей приборной панели.
-
-## Лицензия
-
-[MIT](../LICENSE)
